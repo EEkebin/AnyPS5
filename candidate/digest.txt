@@ -1,0 +1,32 @@
+**frames 0:1** from present 0: 1 presents, frame p50 8.9 / p90 8.9 / p99 8.9 / max 8.9 ms, GPU busy 0.6 ms per present
+NVIDIA GeForce RTX 4090, NVIDIA 621.40, Windows 10.0.26300, 128x128, commit 43fc5fd7d3fd, dropped: no
+
+```json
+{"commit":"43fc5fd7d3fd","dirty":false,"env":{"APS5_PREBUILD_THREADS":"4","APS5_TRACE_FRAMES":"0:1"},"gpu":"NVIDIA GeForce RTX 4090","driver":"NVIDIA 621.40","os":"Windows 10.0.26300","cpu":"13th Gen Intel(R) Core(TM) i7-13700K","cpu_threads":24,"memory_mib":65220,"resolution":"128x128","window":{"spec":"frames 0:1","first_present":0,"ms":8.928},"presents":1,"frame_ms":{"p50":8.928,"p90":8.928,"p99":8.928,"max":8.928},"gpu_busy_ms_per_present":0.566,"worker_busy_pct":{"queue worker 0x20":71.45},"phase_totals_ms":{"Driver.Completion":0.003,"Driver.Dispatch":6.162,"Driver.Dispatch.decode_key_device_setup":0.115,"Driver.Dispatch.lookup_cache":0.039,"Driver.EndSubmission":0.073,"Driver.Packet":6.303,"Driver.Packet.device_lock":0.011,"Driver.Packet.dispatch":6.198,"Driver.Packet.execute":0.016,"Driver.Packet.flush_between_packets":0.016,"Driver.Packet.pipeline_drain":0.008,"Driver.Packet.pipeline_prepare":0.009,"Driver.Packet.prepare_memory":0.015,"Driver.Present":0.604,"Driver.Present.acquire_image":0.027,"Driver.Present.device_setup":0.001,"Driver.Present.gpu_mutex_wait":0.001,"Driver.Present.inflight_wait":0.003,"Driver.Present.present_clear":0.069,"Driver.Present.queue_present":0.467,"Driver.Present.release_and_callback":0.0,"Driver.Present.render_fence_wait":0.011,"Driver.Present.resize":0.002,"Driver.Present.validate":0.024,"Recorder.Submit":0.071,"Recorder.Sync":0.254,"Resources.Complete":0.509,"Resources.Prepare":0.189,"Vulkan.Acquire":0.026,"Vulkan.Acquire.acquire_fence_wait":0.002,"Vulkan.Acquire.acquire_image":0.009,"Vulkan.Acquire.fence_reset":0.002,"Vulkan.Acquire.retired_swapchains":0.013,"Vulkan.ComputePipeline":11.322,"Vulkan.Dispatch":0.788,"Vulkan.Dispatch.command_record":0.24,"Vulkan.Dispatch.shader_resources":0.542,"Vulkan.Present":0.068,"Vulkan.Present.command_record_scale":0.026,"Vulkan.Present.pixel_upload":0.018,"Vulkan.Present.queue_submit":0.024,"Vulkan.QueuePresent":0.466,"Vulkan.QueuePresent.queue_present":0.466,"Vulkan.Retire":0.013,"Vulkan.Retire.wait":0.004},"top_phases_ms_per_frame":{"Vulkan.ComputePipeline":11.322,"Driver.Packet":6.303,"Driver.Packet.dispatch":6.198,"Driver.Dispatch":6.162,"Vulkan.Dispatch":0.788,"Driver.Present":0.604,"Vulkan.Dispatch.shader_resources":0.542,"Resources.Complete":0.509},"owned_draw_counts":{},"graphics_track":{"Graphics.Barrier.dispatch-lead":1,"Graphics.Barrier.dispatch-trail":1,"Graphics.Barrier.present-blit":2},"trace_dropped":false,"trace":"aps5-trace-43fc5fd7d3fd-24716.json.gz"}
+```
+
+**Slowest frames** (largest slices inside each, inclusive)
+
+- present 0: 8.9 ms at 0 ms: Vulkan.ComputePipeline (shader prepare) 10.8, Driver.Packet (queue worker 0x20) 6.2, Driver.Packet.dispatch (queue worker 0x20) 6.2, Driver.Dispatch (queue worker 0x20) 6.1
+
+**Persistent spikes** (frame time above the fastest frame that separates it from a longer frame; one entry per stall, not per frame)
+
+
+**Threads** (ms per frame)
+
+| thread | busy | wait | untraced | in slices < 20 us | largest |
+|---|---|---|---|---|---|
+| queue worker 0x20 | 6.3 (70 %) | 0.0 (0 %) | 2.7 | 0.0 | Driver.Packet 6.2, Driver.EndSubmission 0.1 |
+| presenter | 0.9 (10 %) | 0.0 (0 %) | 8.1 | 0.0 | Driver.Present 0.6, Recorder.Sync 0.3 |
+| shader prepare | 5.6 (62 %) | 0.0 (0 %) | 3.4 | 0.0 | Vulkan.ComputePipeline 5.6 |
+| shader prepare | 5.2 (58 %) | 0.0 (0 %) | 3.7 | 0.0 | Vulkan.ComputePipeline 5.2 |
+| gpu | 0.0 (0 %) | 0.0 (0 %) | 8.9 | 0.0 | batch 0.0 |
+
+**Largest slices** (ms per frame, inclusive, all threads): Vulkan.ComputePipeline 11.3, Driver.Packet 6.2, Driver.Packet.dispatch 6.2, Driver.Dispatch 6.1, Vulkan.Dispatch 0.7, Driver.Present 0.6, Driver.Present.queue_present 0.5, Vulkan.QueuePresent 0.5, Vulkan.QueuePresent.queue_present 0.5, Vulkan.Dispatch.shader_resources 0.4
+
+**Longest waits**
+
+
+**Largest GPU batches** (GPU ranges inside, and the CPU slices that recorded each, inclusive)
+
+- batch 1: 0.0 ms at 9 ms, present 0: GPU no ranges; recorded by Driver.Packet (queue worker 0x20) 6.2, Driver.Packet.dispatch (queue worker 0x20) 6.2, Driver.Dispatch (queue worker 0x20) 6.0, Vulkan.Dispatch (queue worker 0x20) 0.7
