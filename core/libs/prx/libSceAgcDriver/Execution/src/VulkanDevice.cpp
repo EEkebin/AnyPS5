@@ -802,10 +802,18 @@ struct VulkanDevice::State {
     AgcDriver::Mutex computePipelinesMutex;
     std::map<ComputePipelineKey, std::shared_ptr<ComputePipelineObjects>> computePipelines;
     std::map<ComputePipelineKey, std::shared_future<std::shared_ptr<ComputePipelineObjects>>> computePipelinesBuilding;
-    std::set<ComputePipelineKey> computePipelinesQueued;
+    std::map<ComputePipelineKey, bool> computePipelinesQueued;
+    std::size_t foregroundPrebuilds = 0;
+    void MarkForegroundPrebuild(bool& foreground) {
+        if (foreground) return;
+        foreground = true;
+        if (++foregroundPrebuilds == 1 && pipelineCache) pipelineCache->SetForegroundPrebuildPending(true);
+    }
     void FinishQueuedComputePipeline(const ComputePipelineKey& key) {
-        if (computePipelinesQueued.erase(key) && computePipelinesQueued.empty() && pipelineCache)
-            pipelineCache->SetForegroundPrebuildPending(false);
+        const auto found = computePipelinesQueued.find(key);
+        if (found == computePipelinesQueued.end()) return;
+        if (found->second && --foregroundPrebuilds == 0 && pipelineCache) pipelineCache->SetForegroundPrebuildPending(false);
+        computePipelinesQueued.erase(found);
     }
     std::set<ComputePipelineKey> computePipelinesFailed;
     std::mutex prebuiltGraphicsKeysMutex;
@@ -1313,6 +1321,7 @@ struct VulkanDevice::State {
                 computePipelines.clear();
                 computePipelinesBuilding.clear();
                 computePipelinesQueued.clear();
+                foregroundPrebuilds = 0;
                 computePipelinesFailed.clear();
             }
             // Every ShaderResources (kept by the recorder or the resource cache) is gone now, so the
@@ -3234,6 +3243,10 @@ bool VulkanDevice::AwaitComputePipelineAhead(const ShaderRecompiler::RecompileRe
 }
 
 VulkanDevice::PipelineAhead VulkanDevice::ComputePipelineAhead(const ShaderRecompiler::RecompileResult& shader) {
+    return ComputePipelineAhead(shader, true);
+}
+
+VulkanDevice::PipelineAhead VulkanDevice::ComputePipelineAhead(const ShaderRecompiler::RecompileResult& shader, bool foreground) {
     if (shader.spirv.size() < 5 || shader.spirv[0] != 0x07230203u) return PipelineAhead::Unavailable;
     const std::array<Graphics::CompiledShader, 1> shaders{{{ShaderRecompiler::ShaderStage::Compute, &shader, 0}}};
     const auto pushStages = Graphics::PushConstantStages(shaders);
@@ -3244,10 +3257,10 @@ VulkanDevice::PipelineAhead VulkanDevice::ComputePipelineAhead(const ShaderRecom
     std::lock_guard pipelines(state->computePipelinesMutex);
     if (state->computePipelines.contains(key)) return PipelineAhead::Built;
     if (state->computePipelinesFailed.contains(key)) return PipelineAhead::Unavailable;
-    if (state->computePipelinesBuilding.contains(key) || state->computePipelinesQueued.contains(key)) return PipelineAhead::Building;
-    state->computePipelinesQueued.insert(key);
-    if (state->computePipelinesQueued.size() == 1 && state->pipelineCache) state->pipelineCache->SetForegroundPrebuildPending(true);
-    return PipelineAhead::Start;
+    if (state->computePipelinesBuilding.contains(key)) return PipelineAhead::Building;
+    const auto [queued, inserted] = state->computePipelinesQueued.try_emplace(key, false);
+    if (foreground) state->MarkForegroundPrebuild(queued->second);
+    return inserted ? PipelineAhead::Start : PipelineAhead::Building;
 }
 
 bool VulkanDevice::ImportGuestMemory(const GuestAllocations::Mapped& ranges, std::uint64_t generation, bool adoptDevice) {

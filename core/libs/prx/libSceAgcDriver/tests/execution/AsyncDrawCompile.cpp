@@ -140,7 +140,8 @@ int CheckCheckpointAfterQueuedBuilds() {
     failing.runtimeAbiVersion = ShaderRecompiler::RuntimeAbi::Version + 1u;
 
     Require(device->ComputePipelineAhead(abandoned) == Ahead::Start, "first compute pipeline was not queued");
-    Require(device->ComputePipelineAhead(failing) == Ahead::Start, "second compute pipeline was not queued");
+    Require(device->ComputePipelineAhead(failing, false) == Ahead::Start, "second compute pipeline was not reserved speculatively");
+    Require(device->ComputePipelineAhead(failing) == Ahead::Building, "foreground demand duplicated a speculative reservation");
     const auto use = cache.Synchronization().LockForPipelineUse();
     cache.NoteComputeCreate(2s);
     std::async(std::launch::async, [&] {
@@ -160,6 +161,11 @@ int CheckCheckpointAfterQueuedBuilds() {
     Require(threw, "incompatible runtime ABI did not fail the prebuild");
     Require(device->ComputePipelineAhead(failing) == Ahead::Unavailable, "failed prebuild left its key queued");
     Require(cache.BackgroundCheckpointActive(), "checkpoint did not resume after both foreground keys settled");
+    ShaderRecompiler::RecompileResult speculative;
+    speculative.spirv = std::vector<std::uint32_t>{0x07230203u, 0x00010300u, 0u, 18u, 0u};
+    Require(device->ComputePipelineAhead(speculative, false) == Ahead::Start, "speculative pipeline was not reserved");
+    Require(device->ComputePipelineAhead(speculative, false) == Ahead::Building, "duplicate speculative pipeline was admitted");
+    Require(cache.BackgroundCheckpointActive(), "speculative reservation interrupted the checkpoint");
     std::promise<void> startingWait;
     auto waiter = std::async(std::launch::async, [&] {
         startingWait.set_value();
@@ -174,6 +180,7 @@ int CheckCheckpointAfterQueuedBuilds() {
     Require(!cache.BackgroundCheckpointActive(), "recovery left checkpoint admission closed");
     std::async(std::launch::async, [&] { cache.SaveUnlessBusy(); }).get();
     Require(!cache.BackgroundCheckpointActive(), "a save retry reopened checkpoints on a retiring device");
+    device->AbandonComputePipelineAhead(speculative);
     return 0;
 }
 
