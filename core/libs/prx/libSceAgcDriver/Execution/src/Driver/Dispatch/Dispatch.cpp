@@ -27,6 +27,7 @@
 #include <mutex>
 #include <optional>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 
 namespace AgcDriver::DriverDetail {
@@ -814,8 +815,9 @@ void Driver::dispatch(QueueState& queue, std::span<const std::uint32_t> packet, 
         if (cached) ++groupStats.resolvedHits;
         if (compiledResult != nullptr && localDevice->ComputePipelineAhead(*compiledResult, false) == VulkanDevice::PipelineAhead::Start) {
             try {
-                SubmitComputePrebuild([localDevice, compiledResult, address] {
-                    try { localDevice->PrebuildComputePipeline(*compiledResult, address, true); } catch (...) {}
+                SubmitComputePrebuild([localDevice, compiledResult, address, submitter = std::this_thread::get_id()] {
+                    const bool background = std::this_thread::get_id() != submitter;
+                    try { localDevice->PrebuildComputePipeline(*compiledResult, address, background); } catch (...) {}
                 });
             } catch (...) {
                 localDevice->AbandonComputePipelineAhead(*compiledResult);
