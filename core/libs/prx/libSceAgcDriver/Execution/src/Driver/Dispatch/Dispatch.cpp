@@ -811,19 +811,22 @@ void Driver::dispatch(QueueState& queue, std::span<const std::uint32_t> packet, 
         parked.missedDiffering = missedDiffering;
         parked.noDispatchCache = noDispatchCache || (compiledResult != nullptr && !CacheableResult(*compiledResult));
         parked.resolvedAt = std::chrono::steady_clock::now();
-        ++groupStats.resolved;
-        if (cached) ++groupStats.resolvedHits;
-        if (compiledResult != nullptr && localDevice->ComputePipelineAhead(*compiledResult, false) == VulkanDevice::PipelineAhead::Start) {
-            try {
+        bool reserved = false;
+        try {
+            reserved = compiledResult != nullptr && localDevice->ComputePipelineAhead(*compiledResult, false) == VulkanDevice::PipelineAhead::Start;
+            if (reserved) {
                 SubmitComputePrebuild([localDevice, compiledResult, address, submitter = std::this_thread::get_id()] {
                     const bool background = std::this_thread::get_id() != submitter;
                     try { localDevice->PrebuildComputePipeline(*compiledResult, address, background); } catch (...) {}
                 });
-            } catch (...) {
-                localDevice->AbandonComputePipelineAhead(*compiledResult);
-                throw;
             }
+        } catch (...) {
+            resolvedAhead().erase(currentPacketOffset());
+            if (reserved) localDevice->AbandonComputePipelineAhead(*compiledResult);
+            throw;
         }
+        ++groupStats.resolved;
+        if (cached) ++groupStats.resolvedHits;
         return;
     }
     if (verifyDataHits() && dataHit) verifyDataHit(snapshot, codeOffset, request, memory, address, *keepVariant, liveWords, *compiledResult);
